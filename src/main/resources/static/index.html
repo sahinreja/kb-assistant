@@ -6,86 +6,218 @@
   <title>KB Assistant</title>
   <style>
     :root {
-      --bg: #f6f7f9; --panel: #fff; --text: #1d2330; --muted: #6b7385;
-      --border: #e2e5eb; --accent: #2f6fed; --accent-text: #fff; --user: #eaf1ff;
+      --bg: #f4f5f8; --panel: #ffffff; --sidebar: #fafbfc; --text: #171a21; --muted: #6a7282; --faint: #9aa1ae;
+      --border: #e4e7ec; --hover: #eef0f4; --accent: #4f46e5; --accent-2: #7c3aed; --accent-soft: #eef0ff;
+      --accent-text: #fff; --danger: #d93a3a; --shadow: 0 1px 2px rgba(16,24,40,.05), 0 8px 24px rgba(16,24,40,.06);
+      --radius: 14px;
     }
     @media (prefers-color-scheme: dark) {
-      :root { --bg: #14161b; --panel: #1c1f26; --text: #e6e8ee; --muted: #9098a9;
-              --border: #2c313b; --accent: #5b8cff; --user: #233150; }
+      :root {
+        --bg: #0f1115; --panel: #171a21; --sidebar: #13151b; --text: #e8eaf0; --muted: #9aa2b2; --faint: #6b7385;
+        --border: #262a33; --hover: #1f232c; --accent: #7c83ff; --accent-2: #a78bfa; --accent-soft: #23264a;
+        --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+      }
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font: 15px/1.5 system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
-    .app { display: grid; grid-template-columns: 300px 1fr; height: 100vh; }
-    aside { border-right: 1px solid var(--border); background: var(--panel); padding: 20px; overflow-y: auto; }
-    main { display: flex; flex-direction: column; min-width: 0; }
-    h1 { font-size: 18px; margin: 0 0 4px; }
-    h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 24px 0 8px; }
-    .sub { color: var(--muted); font-size: 13px; margin: 0; }
-    button { font: inherit; border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer;
-             background: var(--accent); color: var(--accent-text); }
-    button.ghost { background: transparent; color: var(--muted); padding: 4px 8px; }
+    html, body { height: 100%; }
+    body { margin: 0; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg);
+           color: var(--text); overflow: hidden; -webkit-font-smoothing: antialiased; }
+    button { font: inherit; color: inherit; cursor: pointer; }
     button:disabled { opacity: .5; cursor: default; }
-    input, select, textarea { font: inherit; color: inherit; background: var(--bg);
-             border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; width: 100%; }
-    .upload { display: flex; flex-direction: column; gap: 8px; }
-    .docs { list-style: none; margin: 0; padding: 0; }
-    .docs li { display: flex; align-items: center; justify-content: space-between; gap: 8px;
-               padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
-    .docs .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .docs .meta { color: var(--muted); font-size: 12px; }
-    .status { font-size: 13px; color: var(--muted); min-height: 1.5em; }
-    .convs li { cursor: pointer; padding: 8px; margin: 0 -8px; border-radius: 8px; border-bottom: 0; }
-    .convs li:hover { background: var(--bg); }
-    .convs li.active { background: var(--user); }
-    .toolbar { display: flex; gap: 12px; align-items: center; padding: 12px 20px;
-               border-bottom: 1px solid var(--border); background: var(--panel); }
-    .toolbar select { width: auto; max-width: 320px; }
-    .toolbar .spacer { flex: 1; }
-    #messages { flex: 1; overflow-y: auto; padding: 24px 20px; display: flex; flex-direction: column; gap: 16px; }
-    .msg { max-width: 760px; padding: 12px 16px; border-radius: 12px; white-space: pre-wrap; }
-    .msg.user { align-self: flex-end; background: var(--user); }
-    .msg.assistant { align-self: flex-start; background: var(--panel); border: 1px solid var(--border); }
-    .msg.error { border-color: #d9534f; }
-    .sources { margin-top: 10px; font-size: 13px; color: var(--muted); white-space: normal; }
-    .sources summary { cursor: pointer; }
-    .sources .src { margin: 8px 0 0; padding-left: 10px; border-left: 2px solid var(--border); }
-    .empty { color: var(--muted); text-align: center; margin: auto; }
-    form.ask { display: flex; gap: 10px; padding: 16px 20px; border-top: 1px solid var(--border); background: var(--panel); }
-    form.ask textarea { resize: none; height: 44px; }
+    svg { width: 18px; height: 18px; flex-shrink: 0; }
+
+    /* ---------- Layout: the page never scrolls; the sidebar lists and the chat scroll on their own ---------- */
+    .app { display: grid; grid-template-columns: 300px minmax(0, 1fr); height: 100vh; height: 100dvh; }
+    aside { display: flex; flex-direction: column; min-height: 0; background: var(--sidebar);
+            border-right: 1px solid var(--border); }
+    main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+
+    /* ---------- Sidebar ---------- */
+    .brand { display: flex; align-items: center; gap: 10px; padding: 18px 18px 14px; }
+    .logo { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fff;
+            background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: var(--shadow); }
+    .brand h1 { font-size: 16px; margin: 0; letter-spacing: -.01em; }
+    .brand p { margin: 0; font-size: 12px; color: var(--muted); }
+    .new-chat { margin: 0 14px 12px; display: flex; align-items: center; justify-content: center; gap: 8px;
+                padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel);
+                font-weight: 500; box-shadow: 0 1px 2px rgba(16,24,40,.04); }
+    .new-chat:hover { border-color: var(--accent); color: var(--accent); }
+
+    .section-title { display: flex; align-items: center; justify-content: space-between; margin: 0;
+                     padding: 14px 18px 6px; font-size: 11px; font-weight: 600; letter-spacing: .06em;
+                     text-transform: uppercase; color: var(--faint); }
+    .count { font-weight: 500; background: var(--hover); color: var(--muted); border-radius: 99px;
+             padding: 0 7px; letter-spacing: 0; }
+
+    .dropzone { margin: 4px 14px 0; display: flex; flex-direction: column; align-items: center; gap: 4px;
+                padding: 14px 12px; border: 1.5px dashed var(--border); border-radius: 12px; text-align: center;
+                font-size: 13px; color: var(--muted); cursor: pointer; transition: border-color .15s, background .15s; }
+    .dropzone:hover, .dropzone.over { border-color: var(--accent); background: var(--accent-soft); }
+    .dropzone strong { color: var(--text); font-weight: 500; word-break: break-all; }
+    .dropzone input { display: none; }
+    .upload-row { display: flex; gap: 8px; align-items: center; margin: 8px 14px 0; }
+    .upload-row .status { flex: 1; font-size: 12px; color: var(--muted); min-height: 1.4em; }
+    .btn { border: 0; border-radius: 9px; padding: 7px 14px; font-weight: 500; color: var(--accent-text);
+           background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+
+    .list { list-style: none; margin: 0; padding: 2px 8px; overflow-y: auto; min-height: 0; }
+    .docs-list { max-height: 28vh; flex-shrink: 0; }
+    .convs-list { flex: 1; padding-bottom: 14px; }
+    .item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; min-width: 0; }
+    .item:hover { background: var(--hover); }
+    .convs-list .item { cursor: pointer; }
+    .item.active { background: var(--accent-soft); }
+    .item.active .name { color: var(--accent); font-weight: 500; }
+    .item .info { flex: 1; min-width: 0; }
+    .item .name { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .item .meta { font-size: 12px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .badge { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; flex-shrink: 0;
+             font-size: 10px; font-weight: 700; color: var(--accent); background: var(--accent-soft); }
+    .icon-btn { border: 0; background: transparent; color: var(--faint); padding: 6px; border-radius: 8px;
+                display: grid; place-items: center; opacity: .45; }
+    .item:hover .icon-btn, .icon-btn:focus-visible { opacity: 1; }
+    .icon-btn:hover { color: var(--danger); background: var(--panel); }
+    .list .empty-note { padding: 8px 10px; font-size: 13px; color: var(--faint); }
+
+    /* ---------- Main header ---------- */
+    header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: var(--panel);
+             border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    header h2 { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; overflow: hidden;
+                text-overflow: ellipsis; white-space: nowrap; }
+    .scope { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; border: 1px solid var(--border);
+             border-radius: 99px; background: var(--bg); color: var(--muted); font-size: 13px; }
+    .scope select { border: 0; background: transparent; color: var(--text); font: inherit; max-width: 220px;
+                    padding: 3px 4px; outline: none; cursor: pointer; }
+    .menu-btn { display: none; border: 0; background: transparent; padding: 6px; border-radius: 8px; }
+
+    /* ---------- Messages (the scrollable middle) ---------- */
+    #messages { flex: 1; min-height: 0; overflow-y: auto; scroll-behavior: smooth;
+                padding: 28px max(20px, calc((100% - 820px) / 2)) 12px; display: flex; flex-direction: column; gap: 22px; }
+    .row { display: flex; gap: 12px; align-items: flex-start; }
+    .row.user { justify-content: flex-end; }
+    .avatar { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0;
+              color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+    .avatar svg { width: 16px; height: 16px; }
+    .msg { min-width: 0; max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .row.user .msg { max-width: 78%; padding: 10px 16px; border-radius: 18px 18px 4px 18px; color: var(--accent-text);
+                     background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: var(--shadow); }
+    .row.assistant .msg { flex: 1; padding: 4px 0 0; }
+    .msg.error { color: var(--danger); }
+    .msg.streaming::after { content: '▍'; margin-left: 1px; color: var(--accent); animation: blink 1s steps(2) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    .sources { margin-top: 12px; font-size: 13px; color: var(--muted); white-space: normal; }
+    .sources summary { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+                       border: 1px solid var(--border); border-radius: 99px; background: var(--panel); list-style: none; }
+    .sources summary::-webkit-details-marker { display: none; }
+    .sources[open] summary { border-color: var(--accent); color: var(--accent); }
+    .sources .src { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
+                    background: var(--panel); }
+    .sources .src strong { color: var(--text); font-weight: 500; }
+
+    .welcome { margin: auto; text-align: center; max-width: 520px; padding: 20px 0; }
+    .welcome .logo { width: 52px; height: 52px; border-radius: 16px; margin: 0 auto 14px; }
+    .welcome .logo svg { width: 26px; height: 26px; }
+    .welcome h3 { margin: 0 0 6px; font-size: 22px; letter-spacing: -.02em; }
+    .welcome p { margin: 0 0 20px; color: var(--muted); }
+    .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+    .chip { border: 1px solid var(--border); background: var(--panel); border-radius: 99px; padding: 7px 14px;
+            font-size: 13px; box-shadow: 0 1px 2px rgba(16,24,40,.04); }
+    .chip:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ---------- Composer (pinned to the bottom) ---------- */
+    .composer { flex-shrink: 0; padding: 10px max(20px, calc((100% - 820px) / 2)) 16px;
+                background: linear-gradient(to bottom, transparent, var(--bg) 30%); }
+    .composer form { display: flex; align-items: flex-end; gap: 8px; padding: 8px 8px 8px 16px;
+                     background: var(--panel); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow);
+                     transition: border-color .15s, box-shadow .15s; }
+    .composer form:focus-within { border-color: var(--accent); box-shadow: var(--shadow), 0 0 0 3px var(--accent-soft); }
+    .composer textarea { flex: 1; border: 0; outline: none; resize: none; background: transparent; color: var(--text);
+                         font: inherit; line-height: 1.5; padding: 7px 0; max-height: 200px; height: 37px; }
+    .send { width: 38px; height: 38px; border: 0; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0;
+            color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+    .hint { margin: 6px 0 0; text-align: center; font-size: 12px; color: var(--faint); }
+
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; border: 3px solid transparent; background-clip: content-box; }
+    ::-webkit-scrollbar-thumb:hover { background-color: var(--faint); }
+
+    /* ---------- Small screens: the sidebar slides in ---------- */
+    .backdrop { display: none; }
+    @media (max-width: 860px) {
+      .app { grid-template-columns: minmax(0, 1fr); }
+      aside { position: fixed; inset: 0 auto 0 0; width: 300px; max-width: 86vw; z-index: 20;
+              transform: translateX(-100%); transition: transform .2s ease; box-shadow: var(--shadow); }
+      .app.nav-open aside { transform: none; }
+      .app.nav-open .backdrop { display: block; position: fixed; inset: 0; z-index: 10; background: rgba(0,0,0,.35); }
+      .menu-btn { display: grid; }
+      .scope span { display: none; }
+      .scope select { max-width: 120px; }
+      .row.user .msg { max-width: 88%; }
+    }
   </style>
 </head>
 <body>
-<div class="app">
-  <aside>
-    <h1>KB Assistant</h1>
-    <p class="sub">Spring AI · Ollama (Qwen3) · pgvector</p>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></symbol>
+</svg>
 
-    <h2>Add a document</h2>
-    <form class="upload" id="uploadForm">
-      <input type="file" id="file" accept=".pdf,.md,.markdown,.txt,.docx,.pptx,.html" required>
-      <button type="submit" id="uploadBtn">Upload &amp; index</button>
-      <div class="status" id="uploadStatus"></div>
+<div class="app" id="app">
+  <aside>
+    <div class="brand">
+      <div class="logo"><svg><use href="#i-spark"/></svg></div>
+      <div>
+        <h1>KB Assistant</h1>
+        <p>Spring AI · Ollama (Qwen3) · pgvector</p>
+      </div>
+    </div>
+    <button class="new-chat" id="newChat" type="button"><svg><use href="#i-plus"/></svg>New conversation</button>
+
+    <h2 class="section-title">Add a document</h2>
+    <form id="uploadForm">
+      <label class="dropzone" id="dropzone">
+        <svg><use href="#i-upload"/></svg>
+        <span id="fileName">Choose a file or drop it here</span>
+        <span>PDF, Markdown, TXT, DOCX, PPTX, HTML</span>
+        <input type="file" id="file" accept=".pdf,.md,.markdown,.txt,.docx,.pptx,.html">
+      </label>
+      <div class="upload-row">
+        <div class="status" id="uploadStatus"></div>
+        <button type="submit" class="btn" id="uploadBtn">Upload</button>
+      </div>
     </form>
 
-    <h2>Documents</h2>
-    <ul class="docs" id="docs"></ul>
+    <h2 class="section-title">Documents <span class="count" id="docCount">0</span></h2>
+    <ul class="list docs-list" id="docs"></ul>
 
-    <h2>Conversations</h2>
-    <ul class="docs convs" id="convs"></ul>
+    <h2 class="section-title">Conversations <span class="count" id="convCount">0</span></h2>
+    <ul class="list convs-list" id="convs"></ul>
   </aside>
+  <div class="backdrop" id="backdrop"></div>
 
   <main>
-    <div class="toolbar">
-      <label for="scope" class="sub">Search in</label>
-      <select id="scope"><option value="">All documents</option></select>
-      <span class="spacer"></span>
-      <button class="ghost" id="newChat" type="button">New conversation</button>
+    <header>
+      <button class="menu-btn" id="menuBtn" type="button" aria-label="Show sidebar"><svg><use href="#i-menu"/></svg></button>
+      <h2 id="convTitle">New conversation</h2>
+      <label class="scope"><span>Search in</span>
+        <select id="scope"><option value="">All documents</option></select>
+      </label>
+    </header>
+
+    <div id="messages"></div>
+
+    <div class="composer">
+      <form id="askForm">
+        <textarea id="question" rows="1" placeholder="Ask about your documents…" required></textarea>
+        <button type="submit" class="send" id="askBtn" aria-label="Send"><svg><use href="#i-send"/></svg></button>
+      </form>
+      <p class="hint">Enter to send · Shift + Enter for a new line · Answers come only from your documents</p>
     </div>
-    <div id="messages"><p class="empty" id="empty">Upload a document, then ask a question about it.</p></div>
-    <form class="ask" id="askForm">
-      <textarea id="question" placeholder="Ask something about your documents…" required></textarea>
-      <button type="submit" id="askBtn">Ask</button>
-    </form>
   </main>
 </div>
 
@@ -95,37 +227,51 @@
   const STORAGE_KEY = 'kb.conversationId';
   let conversationId = localStorage.getItem(STORAGE_KEY);
 
+  const SUGGESTIONS = ['Summarize this document', 'What are the key dates and amounts?', 'List the main points'];
+
+  /** Small helper: el('div', { className: 'x' }, child1, child2) */
+  const el = (tag, props = {}, ...children) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  };
+  const icon = (name) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', `#i-${name}`);
+    svg.append(use);
+    return svg;
+  };
+  const formatTime = (iso) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
   function setConversation(id) {
     conversationId = id;
     if (id) localStorage.setItem(STORAGE_KEY, id); else localStorage.removeItem(STORAGE_KEY);
   }
 
-  function showEmpty(text) {
-    $('messages').replaceChildren(Object.assign(document.createElement('p'),
-      { className: 'empty', id: 'empty', textContent: text }));
+  function showEmpty(text = 'Upload a document, then ask a question about it.') {
+    $('convTitle').textContent = 'New conversation';
+    const chips = SUGGESTIONS.map(s => {
+      const chip = el('button', { type: 'button', className: 'chip', textContent: s });
+      chip.onclick = () => { $('question').value = s; autoGrow(); $('question').focus(); };
+      return chip;
+    });
+    $('messages').replaceChildren(el('div', { className: 'welcome', id: 'empty' },
+      el('div', { className: 'logo' }, icon('spark')),
+      el('h3', { textContent: 'Ask your documents' }),
+      el('p', { textContent: text }),
+      el('div', { className: 'chips' }, ...chips)));
   }
+
+  function closeNav() { $('app').classList.remove('nav-open'); }
 
   async function loadConversations() {
     const convs = await api('/api/chat');
     const list = $('convs');
     list.replaceChildren();
+    $('convCount').textContent = convs.length;
     for (const c of convs) {
-      const li = document.createElement('li');
-      if (c.id === conversationId) li.classList.add('active');
-      const info = document.createElement('div');
-      info.style.minWidth = '0';
-      const name = document.createElement('div');
-      name.className = 'name';
-      name.textContent = c.title;
-      name.title = c.title;
-      const meta = document.createElement('div');
-      meta.className = 'meta';
-      meta.textContent = `${c.messageCount} messages · ${new Date(c.lastMessageAt).toLocaleString()}`;
-      info.append(name, meta);
-
-      const del = document.createElement('button');
-      del.className = 'ghost';
-      del.textContent = 'Delete';
+      const del = el('button', { className: 'icon-btn', type: 'button', title: 'Delete conversation' }, icon('trash'));
       del.onclick = async (e) => {
         e.stopPropagation();
         if (!confirm(`Delete the conversation "${c.title}"?`)) return;
@@ -133,24 +279,23 @@
         if (c.id === conversationId) { setConversation(null); showEmpty('Conversation deleted. Ask a new question.'); }
         loadConversations();
       };
-      li.onclick = () => openConversation(c.id);
-      li.append(info, del);
+      const li = el('li', { className: 'item' + (c.id === conversationId ? ' active' : ''), title: c.title },
+        el('div', { className: 'info' },
+          el('div', { className: 'name', textContent: c.title }),
+          el('div', { className: 'meta', textContent: `${c.messageCount} messages · ${formatTime(c.lastMessageAt)}` })),
+        del);
+      li.onclick = () => { openConversation(c.id); closeNav(); };
       list.append(li);
+      if (c.id === conversationId) $('convTitle').textContent = c.title;
     }
-    if (!convs.length) {
-      const li = document.createElement('li');
-      li.className = 'meta';
-      li.style.cursor = 'default';
-      li.textContent = 'No conversations yet.';
-      list.append(li);
-    }
+    if (!convs.length) list.append(el('li', { className: 'empty-note', textContent: 'No conversations yet.' }));
   }
 
   async function openConversation(id) {
     const history = await api(`/api/chat/${id}`);
     if (!history.length) {
       setConversation(null);
-      showEmpty('Upload a document, then ask a question about it.');
+      showEmpty();
       return;
     }
     setConversation(id);
@@ -158,6 +303,7 @@
     for (const m of history) {
       if (m.role === 'user' || m.role === 'assistant') addMessage(m.role, m.content);
     }
+    $('messages').scrollTop = $('messages').scrollHeight;
     loadConversations(); // re-render the sidebar so the open conversation is highlighted
   }
 
@@ -178,82 +324,119 @@
     const selected = scope.value;
     list.replaceChildren();
     scope.replaceChildren(new Option('All documents', ''));
+    $('docCount').textContent = docs.length;
 
     for (const d of docs) {
-      const li = document.createElement('li');
-      const info = document.createElement('div');
-      info.style.minWidth = '0';
-      const name = document.createElement('div');
-      name.className = 'name';
-      name.textContent = d.filename;
-      name.title = d.filename;
-      const meta = document.createElement('div');
-      meta.className = 'meta';
-      meta.textContent = `${d.chunkCount} chunks · ${(d.sizeBytes / 1024).toFixed(0)} KB`;
-      info.append(name, meta);
-
-      const del = document.createElement('button');
-      del.className = 'ghost';
-      del.textContent = 'Delete';
+      const ext = (d.filename.split('.').pop() || 'doc').slice(0, 4).toUpperCase();
+      const del = el('button', { className: 'icon-btn', type: 'button', title: 'Delete document' }, icon('trash'));
       del.onclick = async () => {
         if (!confirm(`Delete "${d.filename}" and its embeddings?`)) return;
         await api(`/api/documents/${d.id}`, { method: 'DELETE' });
         loadDocuments();
       };
-      li.append(info, del);
-      list.append(li);
+      list.append(el('li', { className: 'item', title: d.filename },
+        el('div', { className: 'badge', textContent: ext }),
+        el('div', { className: 'info' },
+          el('div', { className: 'name', textContent: d.filename }),
+          el('div', { className: 'meta', textContent:
+            `${d.chunkCount} chunk${d.chunkCount === 1 ? '' : 's'} · ${(d.sizeBytes / 1024).toFixed(0)} KB` })),
+        del));
       scope.append(new Option(d.filename, d.id));
     }
     if ([...scope.options].some(o => o.value === selected)) scope.value = selected;
-    if (!docs.length) {
-      const li = document.createElement('li');
-      li.className = 'meta';
-      li.textContent = 'No documents yet.';
-      list.append(li);
-    }
+    if (!docs.length) list.append(el('li', { className: 'empty-note', textContent: 'No documents yet.' }));
   }
 
+  /** Adds a chat row and returns its text bubble (the streaming code writes into it). */
   function addMessage(role, text, sources) {
     $('empty')?.remove();
-    const div = document.createElement('div');
-    div.className = `msg ${role}`;
-    div.textContent = text;
-
-    if (sources?.length) {
-      const details = document.createElement('details');
-      details.className = 'sources';
-      const summary = document.createElement('summary');
-      summary.textContent = `${sources.length} source${sources.length > 1 ? 's' : ''}`;
-      details.append(summary);
-      for (const s of sources) {
-        const p = document.createElement('div');
-        p.className = 'src';
-        const where = s.page ? `${s.filename}, p. ${s.page}` : s.filename;
-        const score = s.score != null ? ` · score ${s.score.toFixed(2)}` : '';
-        const head = document.createElement('strong');
-        head.textContent = where + score;
-        p.append(head, document.createElement('br'), document.createTextNode(s.snippet));
-        details.append(p);
-      }
-      div.append(details);
-    }
-    $('messages').append(div);
-    div.scrollIntoView({ behavior: 'smooth', block: 'end' });
-    return div;
+    const bubble = el('div', { className: 'msg', textContent: text });
+    const row = role === 'user'
+      ? el('div', { className: 'row user' }, bubble)
+      : el('div', { className: `row ${role}` }, el('div', { className: 'avatar' }, icon('spark')), bubble);
+    addSources(bubble, sources);
+    $('messages').append(row);
+    row.scrollIntoView({ block: 'end' });
+    return bubble;
   }
+
+  function addSources(div, sources) {
+    if (!sources?.length) return;
+    const details = el('details', { className: 'sources' },
+      el('summary', { textContent: `${sources.length} source${sources.length > 1 ? 's' : ''}` }));
+    for (const s of sources) {
+      const where = s.page ? `${s.filename}, p. ${s.page}` : s.filename;
+      const score = s.score != null ? ` · score ${s.score.toFixed(2)}` : '';
+      details.append(el('div', { className: 'src' },
+        el('strong', { textContent: where + score }), el('br'), s.snippet));
+    }
+    div.append(details);
+  }
+
+  /**
+   * POSTs to a Server-Sent Events endpoint and calls onEvent(name, data) for each event as it arrives.
+   * (The browser's EventSource only supports GET, so the stream is read with fetch.)
+   * Each event looks like "event:token\ndata: {...}\n\n".
+   */
+  async function streamEvents(path, body, onEvent) {
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'text/event-stream' },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) {
+      let detail = res.statusText;
+      try { detail = (await res.json()).detail || detail; } catch {}
+      throw new Error(detail);
+    }
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += value.replace(/\r\n/g, '\n');
+      let end;
+      while ((end = buffer.indexOf('\n\n')) >= 0) {
+        const block = buffer.slice(0, end);
+        buffer = buffer.slice(end + 2);
+        let name = 'message', data = '';
+        for (const line of block.split('\n')) {
+          if (line.startsWith('event:')) name = line.slice(6).trim();
+          else if (line.startsWith('data:')) data += line.slice(5).replace(/^ /, '');
+        }
+        if (data) onEvent(name, JSON.parse(data));
+      }
+    }
+  }
+
+  // ---------- Upload: click or drag a file onto the drop zone ----------
+  function showChosenFile() {
+    const file = $('file').files[0];
+    $('fileName').replaceChildren(file ? el('strong', { textContent: file.name }) : 'Choose a file or drop it here');
+  }
+  $('file').onchange = showChosenFile;
+  const zone = $('dropzone');
+  zone.ondragover = (e) => { e.preventDefault(); zone.classList.add('over'); };
+  zone.ondragleave = () => zone.classList.remove('over');
+  zone.ondrop = (e) => {
+    e.preventDefault();
+    zone.classList.remove('over');
+    if (e.dataTransfer.files.length) { $('file').files = e.dataTransfer.files; showChosenFile(); }
+  };
 
   $('uploadForm').onsubmit = async (e) => {
     e.preventDefault();
     const file = $('file').files[0];
-    if (!file) return;
+    if (!file) { $('uploadStatus').textContent = 'Choose a file first.'; return; }
     const body = new FormData();
     body.append('file', file);
     $('uploadBtn').disabled = true;
     $('uploadStatus').textContent = 'Reading, chunking and embedding…';
     try {
       const doc = await api('/api/documents', { method: 'POST', body });
-      $('uploadStatus').textContent = `Indexed ${doc.filename} (${doc.chunkCount} chunks).`;
+      $('uploadStatus').textContent = `Indexed (${doc.chunkCount} chunk${doc.chunkCount === 1 ? '' : 's'}).`;
       $('file').value = '';
+      showChosenFile();
       loadDocuments();
     } catch (err) {
       $('uploadStatus').textContent = `Upload failed: ${err.message}`;
@@ -262,43 +445,73 @@
     }
   };
 
+  // ---------- Ask: the answer streams into the bubble as the model writes it ----------
   $('askForm').onsubmit = async (e) => {
     e.preventDefault();
     const message = $('question').value.trim();
-    if (!message) return;
+    if (!message || $('askBtn').disabled) return;
+    if (!conversationId) $('convTitle').textContent = message;
     addMessage('user', message);
     $('question').value = '';
+    autoGrow();
     $('askBtn').disabled = true;
-    const pending = addMessage('assistant', 'Thinking…');
+    const answer = addMessage('assistant', '');
+    answer.classList.add('streaming');
+    const text = document.createTextNode('');
+    answer.append(text);
+    const box = $('messages');
     try {
-      const res = await api('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ conversationId, message, documentId: $('scope').value || null })
-      });
-      setConversation(res.conversationId);
-      pending.remove();
-      addMessage('assistant', res.answer, res.sources);
-      loadConversations();
+      await streamEvents('/api/chat/stream',
+        { conversationId, message, documentId: $('scope').value || null },
+        (event, data) => {
+          if (event === 'start') {
+            setConversation(data.conversationId);
+          } else if (event === 'token') {
+            // Keep following the answer only if the user hasn't scrolled up to read something else.
+            const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+            text.appendData(data.text);
+            if (atBottom) box.scrollTop = box.scrollHeight;
+          } else if (event === 'done') {
+            addSources(answer, data.sources);
+          } else if (event === 'error') {
+            text.appendData(`${text.length ? '\n\n' : ''}Error: ${data.detail}`);
+            answer.classList.add('error');
+          }
+        });
+      if (!text.length && !answer.classList.contains('error')) text.appendData('(No answer)');
     } catch (err) {
-      pending.textContent = `Error: ${err.message}`;
-      pending.classList.add('error');
+      text.appendData(`Error: ${err.message}`);
+      answer.classList.add('error');
     } finally {
+      answer.classList.remove('streaming');
       $('askBtn').disabled = false;
       $('question').focus();
+      loadConversations();
     }
   };
 
+  // The message box grows with its text, up to a limit, then scrolls.
+  function autoGrow() {
+    const q = $('question');
+    q.style.height = 'auto';
+    q.style.height = Math.min(q.scrollHeight, 200) + 'px';
+  }
+  $('question').addEventListener('input', autoGrow);
   $('question').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('askForm').requestSubmit(); }
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('askForm').requestSubmit(); }
   });
 
   $('newChat').onclick = () => {
     setConversation(null);
     showEmpty('New conversation. Ask away.');
     loadConversations();
+    closeNav();
+    $('question').focus();
   };
+  $('menuBtn').onclick = () => $('app').classList.add('nav-open');
+  $('backdrop').onclick = closeNav;
 
+  showEmpty();
   loadDocuments().catch(err => { $('uploadStatus').textContent = `Could not load documents: ${err.message}`; });
   loadConversations().catch(() => {});
   // Reopen the conversation that was open before the page was reloaded.

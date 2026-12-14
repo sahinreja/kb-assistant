@@ -7,21 +7,31 @@ import java.util.UUID;
 
 import com.example.kb.chat.ChatDtos.ChatResponse;
 import com.example.kb.chat.ChatDtos.ConversationSummary;
+import com.example.kb.chat.ChatDtos.Done;
+import com.example.kb.chat.ChatDtos.Failed;
 import com.example.kb.chat.ChatDtos.Source;
+import com.example.kb.chat.ChatDtos.Started;
+import com.example.kb.chat.ChatDtos.Token;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import reactor.core.publisher.Flux;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ChatController.class)
@@ -48,6 +58,45 @@ class ChatControllerTest {
                 .andExpect(jsonPath("$.answer").value("30 days."))
                 .andExpect(jsonPath("$.sources[0].filename").value("policy.pdf"))
                 .andExpect(jsonPath("$.sources[0].page").value(2));
+    }
+
+    @Test
+    void streamsAnswerAsServerSentEvents() throws Exception {
+        UUID conv = UUID.randomUUID();
+        when(chatService.stream(any(), eq("Refunds?"), any())).thenReturn(Flux.just(
+                new Started(conv),
+                new Token("30 "),
+                new Token("days."),
+                new Done(List.of(new Source("doc-1", "policy.pdf", 2, 0.82, "Refunds within 30 days…")))));
+
+        MvcResult result = mvc.perform(post("/api/chat/stream")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"Refunds?\"}"))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+
+        mvc.perform(asyncDispatch(result))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_EVENT_STREAM))
+                .andExpect(content().string(containsString("event:start\ndata: {\"conversationId\":\"" + conv + "\"}")))
+                .andExpect(content().string(containsString("event:token\ndata: {\"text\":\"30 \"}")))
+                .andExpect(content().string(containsString("event:token\ndata: {\"text\":\"days.\"}")))
+                .andExpect(content().string(containsString("event:done\ndata: {\"sources\":[{\"documentId\":\"doc-1\"")));
+    }
+
+    @Test
+    void streamReportsModelFailureAsErrorEvent() throws Exception {
+        when(chatService.stream(any(), any(), any())).thenReturn(Flux.just(
+                new Started(UUID.randomUUID()), new Failed("The model call failed: quota exceeded")));
+
+        MvcResult result = mvc.perform(post("/api/chat/stream")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"Hi\"}"))
+                .andReturn();
+
+        mvc.perform(asyncDispatch(result))
+                .andExpect(content().string(containsString(
+                        "event:error\ndata: {\"detail\":\"The model call failed: quota exceeded\"}")));
     }
 
     @Test

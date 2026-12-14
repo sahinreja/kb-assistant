@@ -27,7 +27,7 @@ Question
 | `config/KbProperties.java` | Tuning knobs (`kb.*` in application.yml): top-k, similarity threshold, chunk size, memory size |
 | `ingest/IngestionService.java` | ETL: read → split → tag with `document_id` → embed + store. Also list/delete |
 | `ingest/DocumentReaderFactory.java` | Picks a reader by file extension |
-| `chat/ChatService.java` | Asks the question, returns the answer plus the retrieved sources |
+| `chat/ChatService.java` | Asks the question, returns the answer plus the retrieved sources; `stream()` sends the answer in pieces |
 | `db/migration/V1..V4` | Flyway schema: pgvector table + HNSW index, documents, session (conversation) tables, 768-dim embeddings |
 | `static/index.html` | Minimal web UI |
 
@@ -92,6 +92,10 @@ curl -H 'Content-Type: application/json' localhost:8080/api/chat \
 curl -H 'Content-Type: application/json' localhost:8080/api/chat \
   -d '{"conversationId":"<id from previous answer>","message":"And after 3 years?"}'
 
+# Streamed answer (Server-Sent Events: start, token…, done with sources; the UI uses this)
+curl -N -H 'Content-Type: application/json' localhost:8080/api/chat/stream \
+  -d '{"message":"What is our refund policy?"}'
+
 # Conversation history / clear it
 curl localhost:8080/api/chat/{conversationId}
 curl -X DELETE localhost:8080/api/chat/{conversationId}
@@ -126,11 +130,10 @@ curl -X DELETE localhost:8080/api/chat/{conversationId}
 
 ## Ideas for next steps
 
-1. **Streaming answers:** `chatClient.prompt()...stream().content()` with Server-Sent Events.
-2. **Better retrieval:** query rewriting with `RetrievalAugmentationAdvisor`, hybrid search (pgvector + Postgres full-text `tsvector`), re-ranking.
-3. **Async ingestion:** move embedding off the request thread so big files don't time out.
-4. **Access control:** add `owner`/`team` metadata to chunks and filter on it per user.
-5. **Tools / agents:** expose `@Tool` methods (for example "create a support ticket") to the ChatClient.
-6. **Evaluation:** use Spring AI's `RelevancyEvaluator` on a set of question/answer pairs to measure quality.
-7. **Observability:** Spring AI emits Micrometer metrics for token usage and latency. Hook up Prometheus/Grafana.
-8. **MCP server:** expose your knowledge base as an MCP tool so other AI apps can search it.
+1. **Better retrieval:** query rewriting with `RetrievalAugmentationAdvisor`, hybrid search (pgvector + Postgres full-text `tsvector`), re-ranking.
+2. **Async ingestion:** move embedding off the request thread so big files don't time out.
+3. **Access control:** add `owner`/`team` metadata to chunks and filter on it per user.
+4. **Tools / agents:** expose `@Tool` methods (for example "create a support ticket") to the ChatClient.
+5. **Evaluation:** use Spring AI's `RelevancyEvaluator` on a set of question/answer pairs to measure quality.
+6. **Observability:** Spring AI emits Micrometer metrics for token usage and latency. Hook up Prometheus/Grafana.
+7. **MCP server:** expose your knowledge base as an MCP tool so other AI apps can search it.

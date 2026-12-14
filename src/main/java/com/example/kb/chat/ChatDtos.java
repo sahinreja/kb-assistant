@@ -27,6 +27,20 @@ public final class ChatDtos {
 
     public record HistoryMessage(String role, String content) {}
 
+    /**
+     * What POST /api/chat/stream sends, in order: one Started, many Tokens (pieces of the answer as the model
+     * writes them), then one Done with the sources. If the model call fails, a Failed event ends the stream.
+     */
+    public sealed interface StreamEvent permits Started, Token, Done, Failed {}
+
+    public record Started(UUID conversationId) implements StreamEvent {}
+
+    public record Token(String text) implements StreamEvent {}
+
+    public record Done(List<Source> sources) implements StreamEvent {}
+
+    public record Failed(String detail) implements StreamEvent {}
+
     /** One past conversation, for the sidebar list. Title = the first question asked. */
     public record ConversationSummary(String id, String title, int messageCount, OffsetDateTime lastMessageAt) {}
 }

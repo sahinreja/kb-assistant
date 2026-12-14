@@ -13,6 +13,19 @@ spring:
   flyway:
     enabled: true
 
+  mvc:
+    async:
+      request-timeout: 5m           # streamed answers keep the request open until the model finishes
+
+  # Always send the latest UI. A packaged jar dates every file 1980-02-01, so browsers would keep an old
+  # index.html after a rebuild if they relied on Last-Modified.
+  web:
+    resources:
+      cache:
+        use-last-modified: false
+        cachecontrol:
+          no-cache: true
+
   servlet:
     multipart:
       max-file-size: 25MB
