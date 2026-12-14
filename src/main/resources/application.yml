@@ -1,0 +1,75 @@
+spring:
+  application:
+    name: kb-assistant
+
+  datasource:
+    # Default: local Homebrew Postgres (5432). Local-dev credentials only; override with env vars elsewhere.
+    # For the Docker database: DB_URL=jdbc:postgresql://localhost:5433/kb DB_USER=kb DB_PASSWORD=kb
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/kb}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:password}
+
+  # Flyway owns the schema (see src/main/resources/db/migration).
+  flyway:
+    enabled: true
+
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 25MB
+
+  # Optional local settings file (gitignored), e.g. OLLAMA_CHAT_MODEL=... in kb-assistant/.env
+  config:
+    import: optional:file:.env[.properties]
+
+  ai:
+    # Local models served by Ollama (https://ollama.com). Start it with `ollama serve`.
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      init:
+        # Download the models below at startup if they are missing (qwen3:1.7b is already pulled).
+        pull-model-strategy: when_missing
+      chat:
+        model: ${OLLAMA_CHAT_MODEL:qwen3:1.7b}
+        temperature: 0.2
+        # Qwen3 "thinks" before answering by default; off keeps RAG answers fast and free of <think> text.
+        think: false
+      embedding:
+        # 768-dim vectors; must match vector(768) in V4__ollama_embeddings.sql and dimensions below.
+        model: ${OLLAMA_EMBEDDING_MODEL:nomic-embed-text}
+
+    vectorstore:
+      pgvector:
+        initialize-schema: false      # Flyway creates the table and index
+        table-name: vector_store
+        dimensions: 768
+        distance-type: cosine-distance
+        index-type: hnsw
+
+    # Conversation memory (Spring AI Session API)
+    session:
+      time-to-live: 60d               # a conversation expires 60 days after it starts
+      repository:
+        jdbc:
+          initialize-schema: never    # Flyway creates ai_session* tables (V2__session_tables.sql)
+
+# App-specific tuning knobs (bound to KbProperties)
+kb:
+  retrieval:
+    top-k: 5
+    similarity-threshold: 0.35
+  chunking:
+    chunk-size: 800
+    chunk-overlap: 100
+  memory:
+    max-messages: 20                  # recent messages sent to the model; the full history stays stored
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+logging:
+  level:
+    org.springframework.ai.chat.client.advisor: INFO
