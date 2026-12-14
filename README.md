@@ -108,7 +108,7 @@ curl -X DELETE localhost:8080/api/chat/{conversationId}
 | `kb.retrieval.top-k` | 5 | Chunks sent to the model per question |
 | `kb.retrieval.similarity-threshold` | 0.35 | Raise it for stricter matches, lower it if answers say "I don't know" too often |
 | `kb.chunking.chunk-size` / `chunk-overlap` | 800 / 100 | Tokens |
-| `kb.memory.max-messages` | 20 | Recent messages sent back to the model (the full history stays stored) |
+| `kb.memory.max-messages` | 6 | Recent messages sent back to the model (the full history stays stored) |
 | `spring.ai.session.time-to-live` | 60d | How long a conversation is kept |
 
 > The embedding size (768) appears in `application.yml` **and** in `V4__ollama_embeddings.sql`.

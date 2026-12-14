@@ -62,7 +62,7 @@ kb:
     chunk-size: 800
     chunk-overlap: 100
   memory:
-    max-messages: 20                  # recent messages sent to the model; the full history stays stored
+    max-messages: 6                   # recent messages sent to the model (kept small for small local models); the full history stays stored
 
 management:
   endpoints:

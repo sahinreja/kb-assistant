@@ -20,7 +20,11 @@ public class AiConfig {
     static final String SYSTEM_PROMPT = """
             You are a helpful assistant for an internal knowledge base.
             Answer using ONLY the context documents provided with each question.
-            If the context does not contain the answer, say you don't know. Do not make things up.
+            The context is searched again for every question, and documents may have been uploaded since
+            your earlier answers. Always answer from the context provided with the current question, even if
+            earlier answers in this conversation said no data or no documents were available.
+            Use the earlier conversation only to understand what the user is referring to.
+            If the current context does not contain the answer, say you don't know. Do not make things up.
             Keep answers concise. When useful, mention which document the answer came from.
             """;
 
